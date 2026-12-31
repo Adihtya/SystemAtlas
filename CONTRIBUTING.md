@@ -1,6 +1,16 @@
 # Contributing to SystemAtlas
 
-Thank you for your interest in contributing to **SystemAtlas**! We welcome contributions from developers, designers, technical writers, and learners.
+Thank you for your interest in contributing to **SystemAtlas**! We welcome contributions from developers, designers, technical writers, and learners, including everyone joining through **Social Winter of Code (SWoC) 2027**.
+
+By taking part, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Quick Overview
+
+1. Find an open issue labelled `available`.
+2. Comment `/claim` to get it assigned to you.
+3. Fork the repository, create a branch, and make your change.
+4. Run the lint, format, and test checks.
+5. Open a pull request linked to the issue within 3 days.
 
 ## Ways to Contribute
 
@@ -9,6 +19,62 @@ Thank you for your interest in contributing to **SystemAtlas**! We welcome contr
 - **Documentation:** Improve guides, architecture notes, and onboarding docs.
 - **Testing:** Add unit, integration, and smoke tests.
 - **Design & Accessibility:** Improve visual hierarchy, responsive layouts, and keyboard/screen-reader support.
+
+Adding a new module, lab, or calculator? Read [How to Contribute a Module](docs/how-to-contribute-a-module.md) first.
+
+## Finding an Issue
+
+Browse the [available issues](https://github.com/MeridionLabs/SystemAtlas/issues?q=is%3Aissue+is%3Aopen+label%3Aavailable). If you are new here, start with [good first issues](https://github.com/MeridionLabs/SystemAtlas/issues?q=is%3Aissue+is%3Aopen+label%3Aavailable+label%3A%22good+first+issue%22).
+
+| Label                                                                          | Meaning                                |
+| ------------------------------------------------------------------------------ | -------------------------------------- |
+| `available`                                                                    | Free to claim                          |
+| `claimed`                                                                      | Already assigned to a contributor      |
+| `blocked`                                                                      | Waiting on another issue or a decision |
+| `needs-triage`                                                                 | Not reviewed by a maintainer yet       |
+| `good first issue`                                                             | Suitable for a first contribution      |
+| `Easy`, `Medium`, `Hard`                                                       | Difficulty                             |
+| `feature`, `bug`, `docs`, `ui`, `a11y`, `test`, `content`, `refactor`, `infra` | Type of work                           |
+| `SWoC 2027`                                                                    | Part of Social Winter of Code 2027     |
+
+## Claiming an Issue
+
+Issues are assigned automatically by a bot. You do not need to wait for a maintainer.
+
+### Claim: `/claim`
+
+Comment `/claim` on an issue labelled `available`. The bot assigns you, changes the label to `claimed`, and replies to confirm. Start work once you see that reply.
+
+- The comment must contain only `/claim`. "Please /claim this for me" will not work.
+- If someone is already assigned, the bot tells you who, and you will need to pick another issue.
+
+### Step back: `/unclaim`
+
+If you can no longer work on the issue, comment `/unclaim`, again with nothing else in the comment. The bot unassigns you and makes the issue `available` again, so someone else can pick it up.
+
+### The 3-issue limit
+
+You can have up to 3 claimed issues at a time. If you try to claim a fourth, the bot will not assign it and will list the issues you already have.
+
+To claim another one, complete one of your issues (it must be closed), or comment `/unclaim` on one you are not working on.
+
+### The 3-day limit
+
+Open a linked pull request within 3 days of claiming. If an issue has no activity for 3 days, the bot unassigns you and makes it `available` again.
+
+- **Need more time?** Comment on the issue with a short progress update. Any new activity on the issue restarts the 3 days.
+- **Waiting for a review?** The bot looks at activity on the issue, not on your pull request. Leave a short comment on the issue to keep your claim.
+- **Claim expired?** Comment `/claim` again if the issue is still `available`.
+
+## Proposing Something New
+
+Have an idea, or found a bug that is not listed?
+
+1. Search the [existing issues](https://github.com/MeridionLabs/SystemAtlas/issues?q=is%3Aissue) to avoid duplicates.
+2. [Open a new issue](https://github.com/MeridionLabs/SystemAtlas/issues/new/choose) using the matching template: Bug Report, Feature Request, Documentation, or Content Contribution.
+3. Wait for a maintainer to review it and mark it `available` before you start work.
+
+**Security vulnerabilities:** do not open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
 
 ## Prerequisites
 
@@ -36,14 +102,25 @@ npm install
 npm start
 ```
 
+Then open http://localhost:4173 in your browser. Use `npm start` rather than opening `index.html` directly, because the Learning Labs section cannot load from a `file://` address.
+
 ## Branch Naming Convention
 
-Create a new branch from `main` for every change:
+Update your local `main`, then create a new branch from it for every change:
+
+```bash
+git checkout main
+git pull upstream main
+git checkout -b feat/<short-description>
+```
+
+Use the prefix that matches your change:
 
 - `feat/<short-description>` — new features or modules
 - `fix/<short-description>` — bug fixes
 - `docs/<short-description>` — documentation updates
 - `content/<short-description>` — learning labs or case studies
+- `test/<short-description>` — new or improved tests
 - `chore/<short-description>` — tooling, CI, or refactoring
 
 ## Commit Conventions
@@ -53,12 +130,13 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 - `feat: add rate limiting lab skeleton`
 - `fix: handle empty catalog state`
 - `docs: update architecture overview`
+- `content: add load balancing catalog entry`
 - `test: add catalog validation check`
 - `chore: update eslint rules`
 
 ## Formatting, Linting, and Testing
 
-Run these checks before opening a pull request:
+Run these checks before opening a pull request. CI runs the same three on every pull request.
 
 ```bash
 npm run lint
@@ -66,18 +144,30 @@ npm run format:check
 npm test
 ```
 
-## Issue Claiming Process
+If `format:check` fails, run `npm run format` to fix the formatting, then commit the result.
 
-1. Browse open issues and check the labels (`good first issue`, `ready`, `pts:*`).
-2. Comment on the issue to ask to be assigned before starting work.
-3. Wait for a maintainer to assign you (or confirm) so duplicate work is avoided.
+For anything visible on the site, also check it in a browser in both light and dark themes, and at a mobile width.
 
 ## Pull Request Workflow
 
-1. Keep your pull request focused on a single issue or improvement.
-2. Fill out the Pull Request template completely.
-3. Ensure CI checks (`lint`, `format:check`, `test`) pass.
-4. Respond to review feedback on your branch.
+1. Push your branch to your fork:
+   ```bash
+   git push -u origin <your-branch-name>
+   ```
+2. Open a pull request against `main` in `MeridionLabs/SystemAtlas`.
+3. Fill out the pull request template completely. Under **Related Issue**, write `Closes #<issue-number>` so the issue is linked and closes when the pull request is merged.
+4. Keep the pull request focused on that one issue. Leave unrelated changes out.
+5. Add a screenshot if you changed anything visible.
+6. Make sure the CI checks pass.
+7. Respond to review feedback by pushing more commits to the same branch. Do not open a new pull request.
+
+If your branch falls behind or has conflicts, update it:
+
+```bash
+git fetch upstream
+git merge upstream/main
+git push
+```
 
 ## Content Originality and Attribution
 
@@ -85,4 +175,5 @@ All learning labs, case studies, and diagrams must be original work or properly 
 
 ## Getting Help
 
-Ask questions in [GitHub Discussions](https://github.com/MeridionLabs/SystemAtlas/discussions) or open an issue if you are blocked.
+- **Stuck on an issue you claimed?** Comment on that issue and describe what you have tried.
+- **General questions or ideas?** Ask in [GitHub Discussions](https://github.com/MeridionLabs/SystemAtlas/discussions).
