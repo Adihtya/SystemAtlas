@@ -180,4 +180,3 @@ jobs:
                 body: `This issue has been inactive for 3 days, so the claim has expired. It is now \`available\` for anyone to \`/claim\`.`,
               });
             }
-
