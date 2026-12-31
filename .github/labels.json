@@ -1,8 +1,8 @@
 [
   { "name": "good first issue", "color": "7057ff", "description": "Good for newcomers" },
-  { "name": "easy", "color": "0e8a16", "description": "Low complexity task" },
-  { "name": "medium", "color": "fbca04", "description": "Moderate complexity task" },
-  { "name": "hard", "color": "d93f0b", "description": "High complexity task" },
+  { "name": "Easy", "color": "0e8a16", "description": "Low complexity task" },
+  { "name": "Medium", "color": "fbca04", "description": "Moderate complexity task" },
+  { "name": "Hard", "color": "d93f0b", "description": "High complexity task" },
   { "name": "feature", "color": "a2eeef", "description": "New feature or request" },
   { "name": "bug", "color": "d73a4a", "description": "Something isn't working" },
   { "name": "docs", "color": "0075ca", "description": "Documentation improvements" },
@@ -18,13 +18,10 @@
   { "name": "area:docs", "color": "1d76db", "description": "Documentation" },
   { "name": "area:ci", "color": "1d76db", "description": "CI/CD workflows" },
   { "name": "needs-triage", "color": "ededed", "description": "Needs maintainer review" },
+  { "name": "available", "color": "0e8a16", "description": "Available to be claimed" },
   { "name": "ready", "color": "0e8a16", "description": "Ready to be claimed" },
   { "name": "claimed", "color": "fbca04", "description": "Assigned to a contributor" },
   { "name": "in-review", "color": "0052cc", "description": "Pull request under review" },
   { "name": "blocked", "color": "b60205", "description": "Blocked by dependency or decision" },
-  { "name": "pts:1", "color": "e6e6e6", "description": "1 point" },
-  { "name": "pts:2", "color": "e6e6e6", "description": "2 points" },
-  { "name": "pts:3", "color": "e6e6e6", "description": "3 points" },
-  { "name": "pts:5", "color": "e6e6e6", "description": "5 points" },
-  { "name": "pts:8", "color": "e6e6e6", "description": "8 points" }
+  { "name": "SWoC 2027", "color": "e58a24", "description": "Social Winter of Code 2027" }
 ]
