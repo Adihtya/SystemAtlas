@@ -20,149 +20,150 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const body = context.payload.comment.body.trim();
-            const user = context.payload.comment.user.login;
-            const issueNumber = context.payload.issue.number;
-            const { owner, repo } = context.repo;
             const MAX_CLAIMS = 3;
+            const { owner, repo } = context.repo;
+            const { comment, issue } = context.payload;
+            const user = comment.user.login;
+            const target = { owner, repo, issue_number: issue.number };
+            const api = github.rest.issues;
+
+            // The comment must start with the command. Capital letters and extra words are fine.
+            const command = comment.body
+              .trim()
+              .toLowerCase()
+              .match(/^\/(claim|unclaim)(?![\w-])/)?.[1];
+            if (!command) return;
+
+            const reply = (body) => api.createComment({ ...target, body });
+            const assignUser = () => api.addAssignees({ ...target, assignees: [user] });
+            const unassignUser = () => api.removeAssignees({ ...target, assignees: [user] });
+            const mention = (logins) => logins.map((login) => `@${login}`).join(', ');
+
+            const getIssue = async () => {
+              const { data } = await api.get(target);
+              return {
+                isOpen: data.state === 'open',
+                labels: data.labels.map((label) => label.name),
+                assignees: (data.assignees || []).map((a) => a.login),
+              };
+            };
+
+            const swapLabel = async (from, to) => {
+              try {
+                await api.removeLabel({ ...target, name: from });
+              } catch (error) {
+                if (error.status !== 404) throw error; // 404: the label was not on the issue
+              }
+              await api.addLabels({ ...target, labels: [to] });
+            };
 
             // Open issues assigned to the commenter, not counting this one.
             const getOtherClaims = async () => {
-              const assigned = await github.paginate(github.rest.issues.listForRepo, {
+              const assigned = await github.paginate(api.listForRepo, {
                 owner,
                 repo,
                 state: 'open',
                 assignee: user,
                 per_page: 100,
               });
-              return assigned.filter((i) => !i.pull_request && i.number !== issueNumber);
+              return assigned.filter((i) => !i.pull_request && i.number !== issue.number);
             };
 
-            const commentLimitReached = async (claims) => {
-              const claimList = claims.map((i) => `#${i.number}`).join(', ');
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                body: [
-                  `Hi @${user}, you already have ${claims.length} claimed issues: ${claimList}.`,
+            const replyLimitReached = (claims) =>
+              reply(
+                [
+                  `Hi @${user}, you already have ${claims.length} claimed issues: ${claims.map((i) => `#${i.number}`).join(', ')}.`,
                   `You can claim only ${MAX_CLAIMS} issues at a time. To claim this one, first complete one of your issues, or comment \`/unclaim\` on one you are not working on. Then come back and comment \`/claim\` here again.`,
-                ].join('\n\n'),
-              });
+                ].join('\n\n')
+              );
+
+            // When several people claim at the same moment, the first one assigned keeps the issue.
+            const findFirstAssigned = async (assignees) => {
+              const events = await github.paginate(api.listEvents, { ...target, per_page: 100 });
+              const position = (login) => {
+                const index = events.findLastIndex(
+                  (e) => e.event === 'assigned' && e.assignee?.login === login
+                );
+                return index === -1 ? Infinity : index;
+              };
+              return assignees.reduce((first, login) =>
+                position(login) < position(first) ? login : first
+              );
             };
 
-            if (body === '/claim') {
-              const { data: issue } = await github.rest.issues.get({
-                owner,
-                repo,
-                issue_number: issueNumber,
-              });
-
-              if (issue.assignees && issue.assignees.length > 0) {
-                const currentAssignees = issue.assignees.map((a) => `@${a.login}`).join(', ');
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                  body: `This issue is already assigned to ${currentAssignees}.`,
-                });
+            const claim = async (current) => {
+              if (current.assignees.includes(user)) {
+                await reply(`Hi @${user}, this issue is already assigned to you.`);
+                return;
+              }
+              if (current.assignees.length > 0) {
+                await reply(
+                  `Hi @${user}, this issue is already assigned to ${mention(current.assignees)}. Please pick another issue labelled \`available\`.`
+                );
+                return;
+              }
+              if (!current.labels.includes('available')) {
+                await reply(
+                  `Hi @${user}, this issue is not ready to be claimed yet. Please pick an issue labelled \`available\`.`
+                );
                 return;
               }
 
               const claimsBefore = await getOtherClaims();
               if (claimsBefore.length >= MAX_CLAIMS) {
-                await commentLimitReached(claimsBefore);
+                await replyLimitReached(claimsBefore);
                 return;
               }
 
-              await github.rest.issues.addAssignees({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                assignees: [user],
-              });
+              await assignUser();
+
+              const { assignees } = await getIssue();
+              if (assignees.length > 1) {
+                const first = await findFirstAssigned(assignees);
+                if (first !== user) {
+                  await unassignUser();
+                  await reply(
+                    `Hi @${user}, @${first} claimed this issue just before you. Please pick another issue labelled \`available\`.`
+                  );
+                  return;
+                }
+              }
 
               // Check again in case the user claimed several issues at the same moment.
               const claimsAfter = await getOtherClaims();
               if (claimsAfter.length >= MAX_CLAIMS) {
-                await github.rest.issues.removeAssignees({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                  assignees: [user],
-                });
-                await commentLimitReached(claimsAfter);
+                await unassignUser();
+                await replyLimitReached(claimsAfter);
                 return;
               }
 
-              try {
-                await github.rest.issues.removeLabel({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                  name: 'available',
-                });
-              } catch (e) {
-                // Label may not be present
-              }
+              await swapLabel('available', 'claimed');
+              await reply(
+                `Assigned to @${user}. Please open a linked PR within 3 days or comment \`/unclaim\` if you need to step back.`
+              );
+            };
 
-              await github.rest.issues.addLabels({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                labels: ['claimed'],
-              });
-
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                body: `Assigned to @${user}. Please open a linked PR within 3 days or comment \`/unclaim\` if you need to step back.`,
-              });
-            } else if (body === '/unclaim') {
-              const { data: issue } = await github.rest.issues.get({
-                owner,
-                repo,
-                issue_number: issueNumber,
-              });
-
-              const assignees = (issue.assignees || []).map((a) => a.login);
-              if (!assignees.includes(user)) {
+            const unclaim = async (current) => {
+              if (!current.assignees.includes(user)) {
+                await reply(
+                  `Hi @${user}, this issue is not assigned to you, so there is nothing to unclaim.`
+                );
                 return;
               }
 
-              await github.rest.issues.removeAssignees({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                assignees: [user],
-              });
+              await unassignUser();
+              await swapLabel('claimed', 'available');
+              await reply(`Unassigned @${user}. This issue is now \`available\` again.`);
+            };
 
-              try {
-                await github.rest.issues.removeLabel({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                  name: 'claimed',
-                });
-              } catch (e) {
-                // Label may not be present
-              }
-
-              await github.rest.issues.addLabels({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                labels: ['available'],
-              });
-
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: issueNumber,
-                body: `Unassigned @${user}. This issue is now \`available\` again.`,
-              });
+            const current = await getIssue();
+            if (!current.isOpen) {
+              await reply(
+                `Hi @${user}, this issue is closed, so it can no longer be claimed or unclaimed.`
+              );
+              return;
             }
+            await (command === 'claim' ? claim(current) : unclaim(current));
 
   expire-stale-claims:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -175,6 +176,24 @@ jobs:
             const { owner, repo } = context.repo;
             const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
             const now = Date.now();
+
+            // True when an assignee has an open pull request that mentions the issue.
+            const hasOpenPullRequest = async (issueNumber, assignees) => {
+              const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
+                owner,
+                repo,
+                issue_number: issueNumber,
+                per_page: 100,
+              });
+              return timeline.some((e) => {
+                const source = e.event === 'cross-referenced' ? e.source?.issue : null;
+                return (
+                  source?.pull_request &&
+                  source.state === 'open' &&
+                  assignees.includes(source.user?.login)
+                );
+              });
+            };
 
             const issues = await github.paginate(github.rest.issues.listForRepo, {
               owner,
@@ -191,6 +210,8 @@ jobs:
               if (now - updatedAt < threeDaysMs) continue;
 
               const assignees = (issue.assignees || []).map((a) => a.login);
+              if (await hasOpenPullRequest(issue.number, assignees)) continue;
+
               if (assignees.length > 0) {
                 await github.rest.issues.removeAssignees({
                   owner,
@@ -207,8 +228,8 @@ jobs:
                   issue_number: issue.number,
                   name: 'claimed',
                 });
-              } catch (e) {
-                // Label may not be present
+              } catch (error) {
+                if (error.status !== 404) throw error; // 404: the label was not on the issue
               }
 
               await github.rest.issues.addLabels({
