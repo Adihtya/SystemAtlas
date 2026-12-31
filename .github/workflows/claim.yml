@@ -24,6 +24,32 @@ jobs:
             const user = context.payload.comment.user.login;
             const issueNumber = context.payload.issue.number;
             const { owner, repo } = context.repo;
+            const MAX_CLAIMS = 3;
+
+            // Open issues assigned to the commenter, not counting this one.
+            const getOtherClaims = async () => {
+              const assigned = await github.paginate(github.rest.issues.listForRepo, {
+                owner,
+                repo,
+                state: 'open',
+                assignee: user,
+                per_page: 100,
+              });
+              return assigned.filter((i) => !i.pull_request && i.number !== issueNumber);
+            };
+
+            const commentLimitReached = async (claims) => {
+              const claimList = claims.map((i) => `#${i.number}`).join(', ');
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body: [
+                  `Hi @${user}, you already have ${claims.length} claimed issues: ${claimList}.`,
+                  `You can claim only ${MAX_CLAIMS} issues at a time. To claim this one, first complete one of your issues, or comment \`/unclaim\` on one you are not working on. Then come back and comment \`/claim\` here again.`,
+                ].join('\n\n'),
+              });
+            };
 
             if (body === '/claim') {
               const { data: issue } = await github.rest.issues.get({
@@ -43,12 +69,31 @@ jobs:
                 return;
               }
 
+              const claimsBefore = await getOtherClaims();
+              if (claimsBefore.length >= MAX_CLAIMS) {
+                await commentLimitReached(claimsBefore);
+                return;
+              }
+
               await github.rest.issues.addAssignees({
                 owner,
                 repo,
                 issue_number: issueNumber,
                 assignees: [user],
               });
+
+              // Check again in case the user claimed several issues at the same moment.
+              const claimsAfter = await getOtherClaims();
+              if (claimsAfter.length >= MAX_CLAIMS) {
+                await github.rest.issues.removeAssignees({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                  assignees: [user],
+                });
+                await commentLimitReached(claimsAfter);
+                return;
+              }
 
               try {
                 await github.rest.issues.removeLabel({
