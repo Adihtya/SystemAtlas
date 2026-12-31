@@ -45,12 +45,14 @@ Issues are assigned automatically by a bot. You do not need to wait for a mainta
 
 Comment `/claim` on an issue labelled `available`. The bot assigns you, changes the label to `claimed`, and replies to confirm. Start work once you see that reply.
 
-- The comment must contain only `/claim`. "Please /claim this for me" will not work.
-- If someone is already assigned, the bot tells you who, and you will need to pick another issue.
+- Your comment must start with `/claim`. "Please /claim this for me" will not work.
+- Only open issues labelled `available` can be claimed.
+- If two people claim at the same moment, the first one assigned keeps the issue.
+- If the bot cannot assign you, it replies with the reason.
 
 ### Step back: `/unclaim`
 
-If you can no longer work on the issue, comment `/unclaim`, again with nothing else in the comment. The bot unassigns you and makes the issue `available` again, so someone else can pick it up.
+If you can no longer work on the issue, comment `/unclaim`. The bot unassigns you and makes the issue `available` again, so someone else can pick it up.
 
 ### The 3-issue limit
 
@@ -60,10 +62,10 @@ To claim another one, complete one of your issues (it must be closed), or commen
 
 ### The 3-day limit
 
-Open a linked pull request within 3 days of claiming. If an issue has no activity for 3 days, the bot unassigns you and makes it `available` again.
+Open a linked pull request within 3 days of claiming. If an issue has no activity for 3 days and you have no open pull request for it, the bot unassigns you and makes it `available` again.
 
 - **Need more time?** Comment on the issue with a short progress update. Any new activity on the issue restarts the 3 days.
-- **Waiting for a review?** The bot looks at activity on the issue, not on your pull request. Leave a short comment on the issue to keep your claim.
+- **Waiting for a review?** Your claim is safe while your pull request is open, as long as its description mentions the issue (for example, `Closes #12`).
 - **Claim expired?** Comment `/claim` again if the issue is still `available`.
 
 ## Proposing Something New
